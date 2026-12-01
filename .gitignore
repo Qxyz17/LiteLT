@@ -1,0 +1,30 @@
+# 构建产物
+build/
+build-*/
+.envcheck/build/
+
+# 三个历史版本的归档（放在非默认分支 archive/v1、archive/v2、archive/v3）
+_archive_v1/
+_archive_v2/
+_archive_v3/
+
+# 生成的数据与模型（由 gen_data / train_main 重新生成，见 README「复现」）
+data/*.bin
+data/*.litelm
+data/*.litelt
+data/*.bpe
+data/*.log
+data/*.tsv
+data/*.out
+data/*.err
+
+# Windows 编译产物
+*.obj
+*.exe
+*.pdb
+*.ilk
+*.lib
+*.exp
+*.idb
+*.res
+*.tlog
