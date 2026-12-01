@@ -1,0 +1,183 @@
+data: 2000 samples, vocab=60, mode=AR
+cfg: d=64 ff=128 heads=2 enc=2 dec=2 feat=128 dropout=0.00 lr=1.50e-03 warmup=150 steps=3000 clip=1.00
+params: 175548
+epoch 0 step 20/3000 loss 4.0244 lr 2.00e-04 | grad_norm 1.192 [clipped]
+epoch 0 step 40/3000 loss 3.9938 lr 4.00e-04 | grad_norm 0.729
+epoch 0 step 60/3000 loss 3.9359 lr 6.00e-04 | grad_norm 0.889
+epoch 0 step 80/3000 loss 3.8613 lr 8.00e-04 | grad_norm 1.299 [clipped]
+epoch 0 step 100/3000 loss 3.7596 lr 1.00e-03 | grad_norm 1.705 [clipped]
+== epoch 0 done, avg loss 3.9292 ==
+epoch 1 step 120/3000 loss 3.7483 lr 1.20e-03 | grad_norm 1.808 [clipped]
+epoch 1 step 140/3000 loss 3.6481 lr 1.40e-03 | grad_norm 1.485 [clipped]
+epoch 1 step 160/3000 loss 3.6890 lr 1.50e-03 | grad_norm 1.887 [clipped]
+epoch 1 step 180/3000 loss 3.7364 lr 1.50e-03 | grad_norm 2.810 [clipped]
+epoch 1 step 200/3000 loss 3.6054 lr 1.50e-03 | grad_norm 2.138 [clipped]
+epoch 1 step 220/3000 loss 3.5732 lr 1.50e-03 | grad_norm 2.718 [clipped]
+== epoch 1 done, avg loss 3.6678 ==
+epoch 2 step 240/3000 loss 3.4607 lr 1.50e-03 | grad_norm 1.939 [clipped]
+epoch 2 step 260/3000 loss 3.4569 lr 1.49e-03 | grad_norm 2.476 [clipped]
+epoch 2 step 280/3000 loss 3.4451 lr 1.49e-03 | grad_norm 3.172 [clipped]
+epoch 2 step 300/3000 loss 3.3712 lr 1.49e-03 | grad_norm 3.336 [clipped]
+epoch 2 step 320/3000 loss 3.3458 lr 1.49e-03 | grad_norm 3.175 [clipped]
+== epoch 2 done, avg loss 3.3973 ==
+epoch 3 step 340/3000 loss 3.0137 lr 1.48e-03 | grad_norm 3.971 [clipped]
+epoch 3 step 360/3000 loss 3.2428 lr 1.48e-03 | grad_norm 3.002 [clipped]
+epoch 3 step 380/3000 loss 3.1539 lr 1.48e-03 | grad_norm 3.023 [clipped]
+epoch 3 step 400/3000 loss 2.9895 lr 1.47e-03 | grad_norm 4.072 [clipped]
+epoch 3 step 420/3000 loss 2.9082 lr 1.47e-03 | grad_norm 3.737 [clipped]
+epoch 3 step 440/3000 loss 2.7788 lr 1.46e-03 | grad_norm 4.672 [clipped]
+== epoch 3 done, avg loss 3.0552 ==
+epoch 4 step 460/3000 loss 2.7217 lr 1.46e-03 | grad_norm 4.873 [clipped]
+epoch 4 step 480/3000 loss 2.5939 lr 1.45e-03 | grad_norm 3.201 [clipped]
+epoch 4 step 500/3000 loss 2.4962 lr 1.44e-03 | grad_norm 4.158 [clipped]
+epoch 4 step 520/3000 loss 2.1265 lr 1.44e-03 | grad_norm 4.501 [clipped]
+epoch 4 step 540/3000 loss 2.1334 lr 1.43e-03 | grad_norm 3.497 [clipped]
+epoch 4 step 560/3000 loss 2.0660 lr 1.42e-03 | grad_norm 5.404 [clipped]
+== epoch 4 done, avg loss 2.3512 ==
+epoch 5 step 580/3000 loss 1.9138 lr 1.42e-03 | grad_norm 4.233 [clipped]
+epoch 5 step 600/3000 loss 1.6719 lr 1.41e-03 | grad_norm 3.851 [clipped]
+epoch 5 step 620/3000 loss 1.7551 lr 1.40e-03 | grad_norm 9.409 [clipped]
+epoch 5 step 640/3000 loss 1.7595 lr 1.39e-03 | grad_norm 9.399 [clipped]
+epoch 5 step 660/3000 loss 1.4219 lr 1.38e-03 | grad_norm 4.400 [clipped]
+== epoch 5 done, avg loss 1.7335 ==
+epoch 6 step 680/3000 loss 1.2836 lr 1.38e-03 | grad_norm 3.172 [clipped]
+epoch 6 step 700/3000 loss 1.5108 lr 1.37e-03 | grad_norm 7.841 [clipped]
+epoch 6 step 720/3000 loss 1.0115 lr 1.36e-03 | grad_norm 6.238 [clipped]
+epoch 6 step 740/3000 loss 1.2686 lr 1.35e-03 | grad_norm 5.318 [clipped]
+epoch 6 step 760/3000 loss 1.1742 lr 1.34e-03 | grad_norm 2.860 [clipped]
+epoch 6 step 780/3000 loss 0.8134 lr 1.33e-03 | grad_norm 1.806 [clipped]
+== epoch 6 done, avg loss 1.2164 ==
+epoch 7 step 800/3000 loss 1.0202 lr 1.32e-03 | grad_norm 5.049 [clipped]
+epoch 7 step 820/3000 loss 1.0119 lr 1.30e-03 | grad_norm 8.017 [clipped]
+epoch 7 step 840/3000 loss 1.0783 lr 1.29e-03 | grad_norm 10.680 [clipped]
+epoch 7 step 860/3000 loss 0.6835 lr 1.28e-03 | grad_norm 3.236 [clipped]
+epoch 7 step 880/3000 loss 0.7410 lr 1.27e-03 | grad_norm 7.754 [clipped]
+== epoch 7 done, avg loss 0.8687 ==
+epoch 8 step 900/3000 loss 0.6329 lr 1.26e-03 | grad_norm 3.621 [clipped]
+epoch 8 step 920/3000 loss 0.6491 lr 1.25e-03 | grad_norm 1.582 [clipped]
+epoch 8 step 940/3000 loss 0.8364 lr 1.23e-03 | grad_norm 2.112 [clipped]
+epoch 8 step 960/3000 loss 0.6785 lr 1.22e-03 | grad_norm 16.714 [clipped]
+epoch 8 step 980/3000 loss 0.5221 lr 1.21e-03 | grad_norm 2.449 [clipped]
+epoch 8 step 1000/3000 loss 0.5746 lr 1.19e-03 | grad_norm 10.311 [clipped]
+== epoch 8 done, avg loss 0.6327 ==
+epoch 9 step 1020/3000 loss 0.5987 lr 1.18e-03 | grad_norm 6.063 [clipped]
+epoch 9 step 1040/3000 loss 0.5798 lr 1.17e-03 | grad_norm 4.278 [clipped]
+epoch 9 step 1060/3000 loss 0.6599 lr 1.15e-03 | grad_norm 2.569 [clipped]
+epoch 9 step 1080/3000 loss 0.5466 lr 1.14e-03 | grad_norm 2.036 [clipped]
+epoch 9 step 1100/3000 loss 0.5425 lr 1.13e-03 | grad_norm 1.641 [clipped]
+epoch 9 step 1120/3000 loss 0.4598 lr 1.11e-03 | grad_norm 5.407 [clipped]
+== epoch 9 done, avg loss 0.5284 ==
+epoch 10 step 1140/3000 loss 0.5232 lr 1.10e-03 | grad_norm 0.916
+epoch 10 step 1160/3000 loss 0.2023 lr 1.08e-03 | grad_norm 2.252 [clipped]
+epoch 10 step 1180/3000 loss 0.4928 lr 1.07e-03 | grad_norm 2.009 [clipped]
+epoch 10 step 1200/3000 loss 0.3683 lr 1.05e-03 | grad_norm 1.351 [clipped]
+epoch 10 step 1220/3000 loss 0.2636 lr 1.04e-03 | grad_norm 1.186 [clipped]
+== epoch 10 done, avg loss 0.4647 ==
+epoch 11 step 1240/3000 loss 0.5784 lr 1.02e-03 | grad_norm 7.916 [clipped]
+epoch 11 step 1260/3000 loss 0.5369 lr 1.01e-03 | grad_norm 3.463 [clipped]
+epoch 11 step 1280/3000 loss 0.5956 lr 9.90e-04 | grad_norm 2.370 [clipped]
+epoch 11 step 1300/3000 loss 0.5662 lr 9.74e-04 | grad_norm 22.957 [clipped]
+epoch 11 step 1320/3000 loss 0.5686 lr 9.58e-04 | grad_norm 10.035 [clipped]
+epoch 11 step 1340/3000 loss 0.2962 lr 9.42e-04 | grad_norm 3.765 [clipped]
+== epoch 11 done, avg loss 0.4625 ==
+epoch 12 step 1360/3000 loss 0.2212 lr 9.26e-04 | grad_norm 0.587
+epoch 12 step 1380/3000 loss 0.5143 lr 9.10e-04 | grad_norm 22.012 [clipped]
+epoch 12 step 1400/3000 loss 0.3875 lr 8.94e-04 | grad_norm 1.224 [clipped]
+epoch 12 step 1420/3000 loss 0.2401 lr 8.78e-04 | grad_norm 3.699 [clipped]
+epoch 12 step 1440/3000 loss 0.4949 lr 8.62e-04 | grad_norm 2.195 [clipped]
+== epoch 12 done, avg loss 0.4074 ==
+epoch 13 step 1460/3000 loss 0.4206 lr 8.45e-04 | grad_norm 2.410 [clipped]
+epoch 13 step 1480/3000 loss 0.2821 lr 8.29e-04 | grad_norm 0.899
+epoch 13 step 1500/3000 loss 0.1454 lr 8.12e-04 | grad_norm 3.884 [clipped]
+epoch 13 step 1520/3000 loss 0.3593 lr 7.96e-04 | grad_norm 1.847 [clipped]
+epoch 13 step 1540/3000 loss 0.4029 lr 7.79e-04 | grad_norm 1.615 [clipped]
+epoch 13 step 1560/3000 loss 0.4587 lr 7.63e-04 | grad_norm 6.714 [clipped]
+== epoch 13 done, avg loss 0.3170 ==
+epoch 14 step 1580/3000 loss 0.1732 lr 7.46e-04 | grad_norm 0.437
+epoch 14 step 1600/3000 loss 0.1912 lr 7.30e-04 | grad_norm 1.638 [clipped]
+epoch 14 step 1620/3000 loss 0.2622 lr 7.13e-04 | grad_norm 0.713
+epoch 14 step 1640/3000 loss 0.0342 lr 6.97e-04 | grad_norm 0.743
+epoch 14 step 1660/3000 loss 0.3022 lr 6.80e-04 | grad_norm 22.497 [clipped]
+epoch 14 step 1680/3000 loss 0.3036 lr 6.64e-04 | grad_norm 0.762
+== epoch 14 done, avg loss 0.2818 ==
+epoch 15 step 1700/3000 loss 0.3017 lr 6.48e-04 | grad_norm 0.771
+epoch 15 step 1720/3000 loss 0.2742 lr 6.31e-04 | grad_norm 6.424 [clipped]
+epoch 15 step 1740/3000 loss 0.2461 lr 6.15e-04 | grad_norm 1.724 [clipped]
+epoch 15 step 1760/3000 loss 0.1202 lr 5.99e-04 | grad_norm 0.362
+epoch 15 step 1780/3000 loss 0.1818 lr 5.83e-04 | grad_norm 0.710
+== epoch 15 done, avg loss 0.2609 ==
+epoch 16 step 1800/3000 loss 0.1873 lr 5.67e-04 | grad_norm 0.581
+epoch 16 step 1820/3000 loss 0.2297 lr 5.51e-04 | grad_norm 0.853
+epoch 16 step 1840/3000 loss 0.2706 lr 5.35e-04 | grad_norm 0.683
+epoch 16 step 1860/3000 loss 0.3821 lr 5.19e-04 | grad_norm 7.112 [clipped]
+epoch 16 step 1880/3000 loss 0.2041 lr 5.03e-04 | grad_norm 0.495
+epoch 16 step 1900/3000 loss 0.2660 lr 4.88e-04 | grad_norm 0.534
+== epoch 16 done, avg loss 0.2237 ==
+epoch 17 step 1920/3000 loss 0.2273 lr 4.72e-04 | grad_norm 2.821 [clipped]
+epoch 17 step 1940/3000 loss 0.1902 lr 4.57e-04 | grad_norm 1.147 [clipped]
+epoch 17 step 1960/3000 loss 0.0855 lr 4.42e-04 | grad_norm 5.041 [clipped]
+epoch 17 step 1980/3000 loss 0.2241 lr 4.27e-04 | grad_norm 1.245 [clipped]
+epoch 17 step 2000/3000 loss 0.2400 lr 4.12e-04 | grad_norm 2.671 [clipped]
+== epoch 17 done, avg loss 0.2033 ==
+epoch 18 step 2020/3000 loss 0.1667 lr 3.97e-04 | grad_norm 2.249 [clipped]
+epoch 18 step 2040/3000 loss 0.1996 lr 3.83e-04 | grad_norm 2.603 [clipped]
+epoch 18 step 2060/3000 loss 0.2799 lr 3.69e-04 | grad_norm 1.407 [clipped]
+epoch 18 step 2080/3000 loss 0.1302 lr 3.54e-04 | grad_norm 0.488
+epoch 18 step 2100/3000 loss 0.2150 lr 3.41e-04 | grad_norm 1.386 [clipped]
+epoch 18 step 2120/3000 loss 0.1447 lr 3.27e-04 | grad_norm 0.577
+== epoch 18 done, avg loss 0.1830 ==
+epoch 19 step 2140/3000 loss 0.2456 lr 3.13e-04 | grad_norm 1.114 [clipped]
+epoch 19 step 2160/3000 loss 0.1575 lr 3.00e-04 | grad_norm 1.109 [clipped]
+epoch 19 step 2180/3000 loss 0.1923 lr 2.87e-04 | grad_norm 1.231 [clipped]
+epoch 19 step 2200/3000 loss 0.1933 lr 2.74e-04 | grad_norm 2.502 [clipped]
+epoch 19 step 2220/3000 loss 0.0874 lr 2.61e-04 | grad_norm 1.221 [clipped]
+epoch 19 step 2240/3000 loss 0.1448 lr 2.49e-04 | grad_norm 0.967
+== epoch 19 done, avg loss 0.1651 ==
+epoch 20 step 2260/3000 loss 0.0803 lr 2.37e-04 | grad_norm 0.820
+epoch 20 step 2280/3000 loss 0.1022 lr 2.25e-04 | grad_norm 0.842
+epoch 20 step 2300/3000 loss 0.0628 lr 2.13e-04 | grad_norm 0.733
+epoch 20 step 2320/3000 loss 0.1460 lr 2.02e-04 | grad_norm 2.479 [clipped]
+epoch 20 step 2340/3000 loss 0.1313 lr 1.91e-04 | grad_norm 3.193 [clipped]
+== epoch 20 done, avg loss 0.1460 ==
+epoch 21 step 2360/3000 loss 0.1930 lr 1.80e-04 | grad_norm 1.395 [clipped]
+epoch 21 step 2380/3000 loss 0.0616 lr 1.69e-04 | grad_norm 2.154 [clipped]
+epoch 21 step 2400/3000 loss 0.1216 lr 1.59e-04 | grad_norm 1.414 [clipped]
+epoch 21 step 2420/3000 loss 0.1362 lr 1.49e-04 | grad_norm 1.495 [clipped]
+epoch 21 step 2440/3000 loss 0.2960 lr 1.39e-04 | grad_norm 2.492 [clipped]
+epoch 21 step 2460/3000 loss 0.1547 lr 1.30e-04 | grad_norm 1.408 [clipped]
+== epoch 21 done, avg loss 0.1350 ==
+epoch 22 step 2480/3000 loss 0.0683 lr 1.21e-04 | grad_norm 0.638
+epoch 22 step 2500/3000 loss 0.1225 lr 1.12e-04 | grad_norm 1.010 [clipped]
+epoch 22 step 2520/3000 loss 0.0096 lr 1.03e-04 | grad_norm 0.232
+epoch 22 step 2540/3000 loss 0.0962 lr 9.53e-05 | grad_norm 1.327 [clipped]
+epoch 22 step 2560/3000 loss 0.0191 lr 8.74e-05 | grad_norm 0.378
+== epoch 22 done, avg loss 0.1235 ==
+epoch 23 step 2580/3000 loss 0.1828 lr 7.99e-05 | grad_norm 1.831 [clipped]
+epoch 23 step 2600/3000 loss 0.0717 lr 7.27e-05 | grad_norm 1.833 [clipped]
+epoch 23 step 2620/3000 loss 0.0480 lr 6.58e-05 | grad_norm 0.772
+epoch 23 step 2640/3000 loss 0.1288 lr 5.92e-05 | grad_norm 1.322 [clipped]
+epoch 23 step 2660/3000 loss 0.1829 lr 5.30e-05 | grad_norm 1.397 [clipped]
+epoch 23 step 2680/3000 loss 0.1224 lr 4.71e-05 | grad_norm 1.130 [clipped]
+== epoch 23 done, avg loss 0.1150 ==
+epoch 24 step 2700/3000 loss 0.1656 lr 4.16e-05 | grad_norm 1.163 [clipped]
+epoch 24 step 2720/3000 loss 0.1353 lr 3.64e-05 | grad_norm 1.128 [clipped]
+epoch 24 step 2740/3000 loss 0.1606 lr 3.16e-05 | grad_norm 2.450 [clipped]
+epoch 24 step 2760/3000 loss 0.1005 lr 2.71e-05 | grad_norm 0.859
+epoch 24 step 2780/3000 loss 0.1698 lr 2.29e-05 | grad_norm 1.343 [clipped]
+epoch 24 step 2800/3000 loss 0.1169 lr 1.91e-05 | grad_norm 0.877
+== epoch 24 done, avg loss 0.1090 ==
+epoch 25 step 2820/3000 loss 0.1281 lr 1.57e-05 | grad_norm 1.178 [clipped]
+epoch 25 step 2840/3000 loss 0.1455 lr 1.26e-05 | grad_norm 1.496 [clipped]
+epoch 25 step 2860/3000 loss 0.0740 lr 9.91e-06 | grad_norm 0.689
+epoch 25 step 2880/3000 loss 0.0761 lr 7.55e-06 | grad_norm 0.711
+epoch 25 step 2900/3000 loss 0.0683 lr 5.55e-06 | grad_norm 1.168 [clipped]
+== epoch 25 done, avg loss 0.1070 ==
+epoch 26 step 2920/3000 loss 0.0563 lr 3.91e-06 | grad_norm 0.544
+epoch 26 step 2940/3000 loss 0.0830 lr 2.64e-06 | grad_norm 0.886
+epoch 26 step 2960/3000 loss 0.0649 lr 1.73e-06 | grad_norm 0.724
+epoch 26 step 2980/3000 loss 0.1570 lr 1.18e-06 | grad_norm 1.702 [clipped]
+epoch 26 step 3000/3000 loss 0.1764 lr 1.00e-06 | grad_norm 1.516 [clipped]
+== epoch 26 done, avg loss 0.1107 ==
+== grad stats: mean 3.364  max 49.705  clipped 2391/3000 (79.7%) ==
+saved data/r3.litelt  |  params: 175548
+EVAL held-out(200): exact_match=0.790  token_acc=0.952

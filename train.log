@@ -1,0 +1,21 @@
+data: 2000 samples, vocab=60, mode=AR
+params: 175548
+epoch 0 step 20/300 loss 3.9746 lr 0.00300
+epoch 0 step 40/300 loss 3.9161 lr 0.00300
+epoch 0 step 60/300 loss 3.8062 lr 0.00300
+epoch 0 step 80/300 loss 3.8069 lr 0.00300
+epoch 0 step 100/300 loss 3.7920 lr 0.00300
+== epoch 0 done, avg loss 3.8738 ==
+epoch 1 step 120/300 loss 3.7837 lr 0.00300
+epoch 1 step 140/300 loss 3.6967 lr 0.00300
+epoch 1 step 160/300 loss 3.6549 lr 0.00300
+epoch 1 step 180/300 loss 3.7121 lr 0.00300
+epoch 1 step 200/300 loss 3.7091 lr 0.00300
+epoch 1 step 220/300 loss 3.6181 lr 0.00300
+== epoch 1 done, avg loss 3.6775 ==
+epoch 2 step 240/300 loss 3.5836 lr 0.00300
+epoch 2 step 260/300 loss 3.5923 lr 0.00300
+epoch 2 step 280/300 loss 3.6345 lr 0.00300
+epoch 2 step 300/300 loss 3.5423 lr 0.00300
+== epoch 2 done, avg loss 3.6058 ==
+saved data/model.litelt  |  params: 175548

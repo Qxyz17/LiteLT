@@ -1,0 +1,8 @@
+build/
+build-*/
+*.obj
+*.exe
+*.pdb
+*.ilk
+*.lib
+*.exp

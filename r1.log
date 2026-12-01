@@ -1,0 +1,24 @@
+data: 2000 samples, vocab=60, mode=AR
+cfg: d=64 ff=128 heads=2 enc=2 dec=2 feat=32 dropout=0.10 lr=3.00e-03 warmup=40 steps=300 clip=1.00
+params: 175548
+epoch 0 step 20/300 loss 3.9746 lr 1.50e-03 | grad_norm 0.716
+epoch 0 step 40/300 loss 3.9153 lr 3.00e-03 | grad_norm 0.687
+epoch 0 step 60/300 loss 3.8094 lr 2.96e-03 | grad_norm 0.736
+epoch 0 step 80/300 loss 3.8208 lr 2.83e-03 | grad_norm 1.910 [clipped]
+epoch 0 step 100/300 loss 3.7766 lr 2.62e-03 | grad_norm 1.054 [clipped]
+== epoch 0 done, avg loss 3.8780 ==
+epoch 1 step 120/300 loss 3.7592 lr 2.35e-03 | grad_norm 0.893
+epoch 1 step 140/300 loss 3.6873 lr 2.03e-03 | grad_norm 1.581 [clipped]
+epoch 1 step 160/300 loss 3.7585 lr 1.68e-03 | grad_norm 1.579 [clipped]
+epoch 1 step 180/300 loss 3.7682 lr 1.32e-03 | grad_norm 0.923
+epoch 1 step 200/300 loss 3.7333 lr 9.69e-04 | grad_norm 0.791
+epoch 1 step 220/300 loss 3.6728 lr 6.49e-04 | grad_norm 0.988
+== epoch 1 done, avg loss 3.7354 ==
+epoch 2 step 240/300 loss 3.6597 lr 3.78e-04 | grad_norm 0.819
+epoch 2 step 260/300 loss 3.6742 lr 1.73e-04 | grad_norm 1.592 [clipped]
+epoch 2 step 280/300 loss 3.6800 lr 4.46e-05 | grad_norm 0.699
+epoch 2 step 300/300 loss 3.6469 lr 1.00e-06 | grad_norm 0.762
+== epoch 2 done, avg loss 3.6661 ==
+== grad stats: mean 1.163  max 3.757  clipped 168/300 (56.0%) ==
+saved data/base.litelt  |  params: 175548
+EVAL held-out(200): exact_match=0.000  token_acc=0.029

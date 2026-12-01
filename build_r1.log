@@ -1,0 +1,10 @@
+适用于 .NET Framework MSBuild 版本 17.14.51+25f168cee
+
+  litelt.vcxproj -> D:\Project\GitHub\LiteLT\build\Release\litelt.lib
+  bench_main.vcxproj -> D:\Project\GitHub\LiteLT\build\Release\bench_main.exe
+  infer_main.vcxproj -> D:\Project\GitHub\LiteLT\build\Release\infer_main.exe
+  bpe_train.vcxproj -> D:\Project\GitHub\LiteLT\build\Release\bpe_train.exe
+  gen_data.vcxproj -> D:\Project\GitHub\LiteLT\build\Release\gen_data.exe
+  train_main.cpp
+  grad_check.vcxproj -> D:\Project\GitHub\LiteLT\build\Release\grad_check.exe
+  train_main.vcxproj -> D:\Project\GitHub\LiteLT\build\Release\train_main.exe
