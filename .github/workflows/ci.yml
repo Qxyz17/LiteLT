@@ -1,0 +1,76 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # Linux + GCC：验证 CMake 的 GNU 分支和全平台代码路径
+  linux-gcc:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Configure
+        run: cmake -B build -DCMAKE_BUILD_TYPE=Release .
+
+      - name: Build
+        run: cmake --build build -j"$(nproc)"
+
+      - name: Unit tests (grad / PAD mask / decoder layout / gemm equivalence)
+        run: ctest --test-dir build --output-on-failure
+
+      - name: Data generator + detector self-check
+        run: |
+          ./build/gen_data --budget 200000 --train data/train.bin --test data/test.bin
+          ./build/detect_main --selfcheck data/train.bin
+
+      - name: Short training smoke (constant lr)
+        env:
+          OMP_NUM_THREADS: 2
+        run: |
+          ./build/train_main --data data/train.bin --tokens 4000 --batch 2 --lr 1e-3 \
+            --warmup 10 --log 5 --ckpt-every 0 --out data/model_ci.litelt --const-lr
+          ./build/eval_main --model data/model_ci.litelt --test data/test.bin --n 3 \
+            --max-tokens 8 --out data/pred_ci.tsv
+
+  # Windows + MSVC：本机正式训练用的工具链，必须保持可编译（/arch:AVX2 /openmp /utf-8）
+  windows-msvc:
+    runs-on: windows-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: ilammy/msvc-dev-cmd@v1
+
+      - name: Configure (Ninja + MSVC)
+        run: cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release .
+
+      - name: Build
+        run: cmake --build build -j 4
+
+      - name: Unit tests (grad / PAD mask / decoder layout / gemm equivalence)
+        run: ctest --test-dir build --output-on-failure
+
+      - name: Data generator + detector self-check
+        shell: pwsh
+        run: |
+          .\build\gen_data.exe --budget 200000 --train data\train.bin --test data\test.bin
+          .\build\detect_main.exe --selfcheck data\train.bin
+
+      - name: Short training smoke (constant lr)
+        shell: pwsh
+        env:
+          OMP_NUM_THREADS: "2"
+        run: |
+          .\build\train_main.exe --data data\train.bin --tokens 4000 --batch 2 --lr 1e-3 --warmup 10 --log 5 --ckpt-every 0 --out data\model_ci.litelt --const-lr
+          .\build\eval_main.exe --model data\model_ci.litelt --test data\test.bin --n 3 --max-tokens 8 --out data\pred_ci.tsv

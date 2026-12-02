@@ -1,5 +1,7 @@
 # LiteLT v1
 
+[![CI](https://github.com/Qxyz17/LiteLT/actions/workflows/ci.yml/badge.svg)](https://github.com/Qxyz17/LiteLT/actions/workflows/ci.yml)
+
 在真实对话数据上训练一个**永不串角色**、只以 assistant 立场回话、EOS 收口的 encoder-decoder 对话模型。
 纯 C++20，零 Python 依赖，手写反向传播 + 梯度校验 + 布局/掩码测试。
 
@@ -174,6 +176,10 @@ val loss 单调回落到 1.5637（低于早期最好值 1.7557）。**建议下�
 - `main`：LiteLT v1（当前对话模型：源码 + 测试 + 脚本 + 文档）
 - `archive/v1`、`archive/v2`、`archive/v3`：三个阶段的历史快照（只读归档分支，不在 `main` 维护；
   每个分支根部有 `ARCHIVE.md` 说明年代、测算结果与构建方式）
+- `artifacts/`：v1 全量训练与终验收的原始输出（训练日志、300 条预测、验收日志、50 条可读输出）
+- **模型权重**：80MB，不进 git 历史，见 [Releases](https://github.com/Qxyz17/LiteLT/releases)（`model.litelt`）
+- CI：GitHub Actions（`.github/workflows/ci.yml`）在 Linux/GCC 与 Windows/MSVC 两套工具链上
+  编译 + 跑 4 个正确性测试 + 数据/检测器自验证 + 短程训练冒烟
 - 许可证：[AGPL-3.0](LICENSE)
 
 > 注意：LiteLT v1 是 **20.9M 参数的小语言模型**，不是「大语言模型（LLM）」。
