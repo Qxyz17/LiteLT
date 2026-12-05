@@ -1,6 +1,7 @@
 # LiteLT v1
 
 [![CI](https://github.com/Qxyz17/LiteLT/actions/workflows/ci.yml/badge.svg)](https://github.com/Qxyz17/LiteLT/actions/workflows/ci.yml)
+[![Paper](https://github.com/Qxyz17/LiteLT/actions/workflows/paper.yml/badge.svg)](https://github.com/Qxyz17/LiteLT/actions/workflows/paper.yml)
 
 在真实对话数据上训练一个**永不串角色**、只以 assistant 立场回话、EOS 收口的 encoder-decoder 对话模型。
 纯 C++20，零 Python 依赖，手写反向传播 + 梯度校验 + 布局/掩码测试。
