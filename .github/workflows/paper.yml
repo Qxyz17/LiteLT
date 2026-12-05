@@ -1,0 +1,43 @@
+name: Paper
+
+on:
+  push:
+    paths:
+      - 'paper/**'
+      - '.github/workflows/paper.yml'
+  pull_request:
+    paths:
+      - 'paper/**'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: paper-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-pdf:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Compile paper (XeLaTeX + ctex/fandol)
+        uses: xu-cheng/latex-action@v3
+        with:
+          root_file: main.tex
+          working_directory: paper
+          args: -pdf -xelatex -interaction=nonstopmode -halt-on-error -file-line-error
+
+      - name: Sanity check PDF
+        run: |
+          test -s paper/main.pdf
+          ls -lh paper/main.pdf
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: LiteLT-v1-paper
+          path: paper/main.pdf
+          if-no-files-found: error

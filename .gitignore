@@ -28,3 +28,14 @@ data/*.err
 *.idb
 *.res
 *.tlog
+
+# LaTeX 中间产物（PDF 本身入库）
+paper/*.aux
+paper/*.log
+paper/*.out
+paper/*.toc
+paper/*.fls
+paper/*.fdb_latexmk
+paper/page*.png
+paper/b*.log
+*.synctex.gz

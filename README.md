@@ -171,6 +171,13 @@ D 项归因：lr=1e-3 的高 lr 段失稳（gnorm 尖峰最高 479，`clip=1.0` 
 val loss 单调回落到 1.5637（低于早期最好值 1.7557）。**建议下一轮把 lr 降到 3e-4（其余冻结项不变）**，
 详见 `技术文档.md` §11.4 与 `接手答复.md` §6.5。
 
+## 论文与技术报告
+
+- **技术报告（中文，11 页）**：[`paper/main.pdf`](paper/main.pdf) · LaTeX 源稿 [`paper/main.tex`](paper/main.tex)
+  ——《结构先于能力：编码--解码角色隔离下的对话模型（LiteLT v1 技术报告）》。
+  内容：结构隔离的三处工程、L1--L4 检测器与自验证协议、数据隔离、全量训练与终验收实证、负结果归因（D 项 loss 鼓包）。
+- PDF 由 CI 自动编译（`.github/workflows/paper.yml`，XeLaTeX + ctex/fandol），产物作为 artifact 上传。
+
 ## 仓库结构
 
 - `main`：LiteLT v1（当前对话模型：源码 + 测试 + 脚本 + 文档）

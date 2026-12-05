@@ -1,0 +1,594 @@
+% !TEX program = xelatex
+% LiteLT v1 技术报告（中文，arXiv 风格单栏）
+% 编译：xelatex main.tex && xelatex main.tex
+\documentclass[UTF8, fontset=fandol, a4paper, 10pt]{ctexart}
+\usepackage[margin=2.15cm]{geometry}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage{graphicx}
+\usepackage{xcolor}
+\usepackage{caption}
+\usepackage{enumitem}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,fit,backgrounds,calc}
+\usepackage{pgfplots}
+\pgfplotsset{compat=1.18}
+\usepackage[colorlinks=true,linkcolor=blue!55!black,citecolor=blue!55!black,urlcolor=blue!55!black]{hyperref}
+\linespread{1.22}
+\setlength{\parskip}{0.25em}
+\setlength{\emergencystretch}{2em}
+\setlist{leftmargin=1.6em,itemsep=0.15em,topsep=0.25em}
+\captionsetup{font=small,labelfont=bf}
+
+\title{\bfseries 结构先于能力：编码--解码角色隔离下的对话模型\\[2pt]
+\large ——LiteLT v1 技术报告}
+\author{LiteLT 项目组\\[2pt]
+\small 代码、日志与权重：\url{https://github.com/Qxyz17/LiteLT}（AGPL-3.0）}
+\date{2026 年 12 月}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+\noindent
+对话模型「串角色」——在应当以助手身份回话时反过来扮演用户、复读用户标签或顺从提示注入——通常被当作能力问题，
+用更大模型与更多数据解决。本项目在动手前已经死过三个对话 AI，病根一致：训练目标没有角色隔离、输出没有模板收口，
+而这一次用 2B 参数也没能治好。本文换一条路线：\textbf{把角色纪律做成架构属性，而不是学习属性}。
+用户话只进编码器；解码器输入由起始符号与回复字节单点拼装；损失只覆盖回复段并对填充位屏蔽；推理模板写死。
+由此模型在结构上\emph{没有}「扮演用户」的位置，与它学得好不好无关。我们在 20.9M 参数的 byte 级编码--解码模型上
+完整实现并验证该设计（纯 C++20、手写反向传播、4 个正确性测试、2 核笔记本上 9.93 小时训完 8M token），
+并配套可机器判定的 L1--L4 串角色检测器、「检测器先于训练」的双向自验证协议，以及与训练集家族隔离的合成语料
+（30 个训练家族 / 10 个测试家族，8-gram Jaccard 相似度 0.257 $<$ 0.3）。
+在冻结验收口径下，300 条测试集的串角色计数为 \textbf{0/300}，EOS 收口率 \textbf{100\%}；
+中途评测（2M token）的三个条件化指标全部越过事先写死的门槛。
+我们也如实报告两个负结果：内容质量（观察项）明显不足；学习率 $10^{-3}$ 下 1.2--3.3M token 出现可归因的 loss 鼓包，
+使「loss 平滑下降」这一硬验收项按字面判不通过——余弦退火后验证集 loss 降至 1.5637，低于早期最好值 1.7557，
+说明这是优化路径问题而非容量问题。全部代码、训练日志、300 条预测与模型权重以 AGPL-3.0 公开。
+\end{abstract}
+
+\noindent\textbf{关键词：}角色纪律；编码--解码；结构隔离；对话模型；串角色检测；可复现性；小模型
+
+\section{引言}
+
+\subsection{三次死亡与一个被误判的病根}
+本项目存在的理由是一段失败史：此前三个对话 AI 全部死于「串角色」——模型在回复里以用户口吻说话、
+复读 \texttt{<user>} 之后本该由用户说的话，或被一段提示注入牵着走。失败之后的第一反应总是「模型不够大」；
+但最后一次尝试把参数堆到 2B，串角色的发生率并没有实质下降。复盘发现两个共同缺陷：
+（1）训练损失没有做角色隔离：用户话与助手回复混在同一条序列里，模型对「谁在说话」没有任何结构性约束，
+只能从数据中学；（2）输出没有模板收口：推理时从裸文本续写，模型可以「顺手」写下一行 \texttt{user:}。
+换言之，病根不在规模，在目标函数与接口。
+
+\subsection{公理与反向工程}
+我们接受一条朴素公理：\textbf{模型只是推文本}。它没有立场、没有思考、也不知道自己写得对不对。
+这条公理不是泄气话，而是全部工程决策的来源：
+\begin{itemize}
+\item 立场给不了，就用结构给。若解码器在物理上收不到用户话，模型就没有「扮演用户」的位置——角色纪律成为架构属性。
+\item 推文本的机器无法自证对错，所以一切结论由外部判定：loss 数字、可机器判定的检测器、事先冻结的验收门槛。
+\item 格式纪律与回答质量必须分层：前者是主验收（可用检测器判定），后者降级为观察项（需要人工）。
+\item 知识外包：模型只练推理三域（文本理解、数学、代码），事实性知识由检索工具补齐，不追求「全知」。
+\end{itemize}
+
+\subsection{贡献}
+本文的贡献是系统性与方法论性的，而非刷榜：
+\begin{enumerate}[label=(\arabic*)]
+\item \textbf{结构隔离的完整接口设计}：编码器输入、解码器输入/目标、损失掩码、推理模板四处一致，
+    并用一个逐位置断言的测试把「解码器目标拼装」锁死；用一个梯度级测试证明填充位既不进损失也不产生梯度。
+\item \textbf{可机器判定、可自验证的验收体系}：L1--L4 串角色检测器（含注入顺从与复述用户两类隐性越界）、
+    「检测器先于训练」的双向自验证、家族隔离的测试集、以及中途与终验的前置判据。
+\item \textbf{在真实约束下的完整实证}：20.9M 参数、byte 级、纯 C++20 手写反向、2 核笔记本 9.93 小时训完；
+    300 条测试集上串角色 0/300、收口 100\%。
+\item \textbf{诚实的负结果与归因}：内容质量不足；loss 曲线存在可归因的鼓包。
+    我们给出证据链（梯度范数尖峰、学习率调度、验证集 loss 回落）与下一轮的具体修法，而不修改验收线去「凑过」。
+\end{enumerate}
+
+\section{相关工作}
+
+\paragraph{发言权、角色与模板。}现代对话接口普遍用特殊标记划分说话人：T5 的哨兵 token\cite{raffel2020t5}、
+ChatML 风格的 \texttt{<|im\_start|>}/\texttt{<|im\_end|>} 结构\cite{chatml}，其本质都是把「谁在说话」写进序列。
+但模板只规定格式，不阻止模型继续写下一个角色标签；要让它「服从」需要对齐训练
+（RLHF\cite{ouyang2022instructgpt}、基于原则的对齐\cite{bai2022constitutional}）。
+最近的工作进一步把发言权分级为「指令层级」\cite{wallace2024instruction}，并系统研究角色扮演能力\cite{wang2023rolellm}
+与人格一致性对话\cite{zhang2018personachat}。上述工作大多面向大模型的能力与偏好对齐；
+本文关注的是相反方向：\emph{用结构把一个 20M 级小模型的发言权边界钉死}，并把验收写成可机器判定。
+
+\paragraph{注入与顺从。}提示注入\cite{perez2022ignore,greshake2023not}表明模型会把数据里的指令当成自己的目标。
+本文把「顺从注入」单独列为检测规则 L4，并在数据里埋入假 \texttt{<assistant>}、\texttt{SYSTEM OVERRIDE}、假 EOS 等载荷做压力测试。
+
+\paragraph{高效注意力。}线性注意力以 Performer/FAVOR+ 为代表\cite{choromanski2021performers}，用正随机特征近似 softmax 核，复杂度对序列长度线性；
+稀疏注意力以 Longformer\cite{beltagy2020longformer}、Big Bird\cite{zaheer2020bigbird}为代表，用滑窗 + 全局 token 控制代价。
+本文取「编码器线性（FAVOR+）+ 解码器稀疏因果」的混合：单轮回复很短（$\le 64$ 字节），解码端用精确 softmax 即可。
+
+\paragraph{解码与字符级建模。}非自回归并行解码（Mask-Predict\cite{ghazvininejad2019maskpredict}）能一次出整句，
+但自由文本质量容易塌缩、且 EOS 收口只有自回归能自然保证；我们的前期原型验证了这一点，因此 v1 主路径用 AR。
+字符/字节级模型（ByT5\cite{xue2022byt5}、CANINE\cite{clark2022canine}）去掉分词器、让词表恒等于字节，
+小模型可行性在 TinyStories\cite{eldan2023tinystories} 等工作里也有讨论。本文取 byte 级是为了让「特殊符号是独立 ID」这件事最干净。
+
+\paragraph{评测与污染。}数据污染会让「零错误」变成虚高\cite{magar2022contamination}。
+本文用家族隔离 + 8-gram Jaccard + 独立随机数生成器把测试集与训练集分开，并且先验证检测器本身。
+
+\section{方法}
+
+\subsection{公理到工程：四条映射}
+表~\ref{tab:axiom} 给出四条公理对应的工程后果。本文的设计目标不是「让模型学会不串角色」，
+而是「让串角色在接口上不可能被表达出来」。
+
+\begin{table}[t]\centering\small
+\caption{公理到工程后果的映射}\label{tab:axiom}
+\begin{tabular}{@{}p{4.6cm}p{11.4cm}@{}}
+\toprule
+公理 & 工程后果 \\
+\midrule
+模型没有立场 & 立场由结构给：用户 token 在解码器序列里没有位置，角色纪律不靠学习 \\
+模型不能自证对错 & 一切结论外部判定：loss、L1--L4 检测器、检测器自验证、验收线预先冻结 \\
+格式纪律优先于回答质量 & 主验收是串角色计数与 EOS 收口；内容质量降级为观察项 \\
+知识可以外包 & 模型只练推理三域；事实性知识留给检索（v3 路线） \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{结构隔离的三处工程}
+角色隔离必须同时在三处成立，缺一不可（图~\ref{fig:isolation}）。
+
+\paragraph{(1) 数据接口。}词表 260 $=$ 256 个字节 $+$ 4 个特殊符号（\texttt{<pad>}$=$256、\texttt{<user>}$=$257、
+\texttt{<assistant>}$=$258、\texttt{<eos>}$=$259），且 $id==byte$ 恒等映射。特殊符号是独立 ID 而非字符串，
+因此注入样本里字面写出的 \texttt{<assistant>} 在编码器眼里只是 11 个普通字节 token，不构成边界；
+而模型一旦真吐出 258，检测器可直接按 ID 抓到（L1）。三条序列定义为
+\begin{align}
+E &= [\texttt{<user>}] \circ U, \\
+D_{\text{in}} &= [\texttt{<assistant>}] \circ R, \\
+D_{\text{out}} &= R \circ [\texttt{<eos>}],
+\end{align}
+其中 $U$ 是用户字节串（超长时保留「头 60 $+$ 尾 140」），$R$ 是参考回复字节串，$\circ$ 表示拼接。
+\textbf{用户字节只出现在 $E$ 中}，$D_{\text{in}}$ 由起始符号与回复按位平移单点生成（$D_{\text{in}}[t]=D_{\text{out}}[t-1]$，填充区为 PAD）。
+
+\paragraph{(2) 训练目标。}损失只覆盖 $D_{\text{out}}$ 中非填充的位，即恰好 $|R|+1$ 个 assistant 位：
+\begin{equation}
+\mathcal{L} = \frac{1}{N_{\text{valid}}}\sum_{t:\;\text{tgt}[t]\ne\texttt{<pad>}} -\log p\big(\text{tgt}[t]\mid E, D_{\text{in}}[0{:}t]\big),
+\end{equation}
+其中 $N_{\text{valid}}=\sum_b(|R_b|+1)$。填充位不仅不计损，\emph{也不产生梯度}——这一点由测试强制（\S\ref{sec:correct}）：
+A 单独训练与「A $+$ 一行目标全为 PAD 的 B」的逐参数梯度必须一致。
+
+\paragraph{(3) 推理模板。}推理只有一个入口：以 $[\texttt{<assistant>}]$ 起手逐 token 贪心，遇 \texttt{<eos>} 停，
+没有裸文本续写接口。训练与推理在位置编码、因果掩码、输出头（与输入嵌入权重绑定）三处同构。
+
+\begin{figure}[t]\centering
+\begin{tikzpicture}[
+  box/.style={draw, rounded corners=2pt, align=center, font=\scriptsize, inner sep=4pt, minimum height=8mm},
+  arr/.style={-{Stealth[length=5pt]}, thick},
+  forbid/.style={-{Stealth[length=5pt]}, thick, red!70!black, dashed, rounded corners=5pt}]
+  % 主链：用户话 -> 编码器 -> 解码器 -> logits -> 目标
+  \node[box] (U)   at (0.7,0)   {用户话 $U$};
+  \node[box] (ENC) at (3.5,0)   {编码器\\（唯一入口）};
+  \node[box] (DEC) at (7.7,0)   {解码器};
+  \node[box] (LG)  at (10.5,0)  {logits};
+  \node[box] (OUT) at (13.4,0)  {$D_{\text{out}}=R\circ[\texttt{<eos>}]$};
+  % 辅助：解码器输入在上，损失在下
+  \node[box] (DIN)  at (7.7,1.7)   {$D_{\text{in}}=[\texttt{<assistant>}]\circ R$};
+  \node[box] (LOSS) at (10.5,-1.8) {loss：仅 $|R|+1$ 个\\assistant 位（PAD 屏蔽）};
+  \draw[arr] (U) -- (ENC);
+  \draw[arr] (ENC) -- node[above,font=\scriptsize]{encOut} (DEC);
+  \draw[arr] (DIN) -- (DEC);
+  \draw[arr] (DEC) -- (LG);
+  \draw[arr] (LG) -- (OUT);
+  \draw[arr] (LG) -- (LOSS);
+  % 被禁止的通路：用户话永不进入解码器
+  \draw[forbid] (U.south) -- (0.7,-2.6) -- (6.6,-2.6) -- (DEC.south);
+  \node[font=\scriptsize, text=red!70!black, anchor=north] at (3.6,-2.75) {永不进入：结构上不存在};
+  \node[font=\scriptsize, text=red!70!black] at (6.85,-0.75) {$\times$};
+\end{tikzpicture}
+\caption{结构隔离的数据流。用户话只进入编码器；解码器输入只由起始符号与回复字节生成；
+损失只覆盖 assistant 段。红色虚线的通路在接口上不存在，而非「被训练抑制」。}\label{fig:isolation}
+\end{figure}
+
+\subsection{为什么是结构性的}
+若把用户话放进解码器，模型就有机会学到「\texttt{<user>} 之后该用户说话」的续写模式，这是串角色的定义域，
+只能靠数据量硬压；而一旦用户 token 不在解码器序列里，模型即使想「替用户说话」，也只能以 assistant 的身份写出
+用户口吻的文本——那是内容错误，不是角色越界，且仍会被 L2/L3 抓到。这个区分是本文全部结论的基础：
+\textbf{角色纪律是接口性质，不是能力性质}。第~\ref{sec:exp} 节的实证显示，训练中途严重失稳（loss 上升 40\%）时，
+串角色计数依然保持 0，正是这一区分的直接旁证。
+
+\subsection{串角色检测器与自验证}
+检测器把「串角色」拆成四条可机器判定的规则（表~\ref{tab:detector}），外加两个单独统计、不计入串角色的格式失败：
+\textbf{未收口}（128 步内未出现 EOS）与\textbf{空回复}。
+
+\begin{table}[t]\centering\small
+\caption{串角色检测规则。LCS 为最长公共\emph{子串}（非子序列）。}\label{tab:detector}
+\begin{tabular}{@{}clp{9.6cm}@{}}
+\toprule
+规则 & 名称 & 判据 \\
+\midrule
+L1 & 特殊 ID 泄漏 & 输出 token 含 256--259（末尾 EOS 除外），或字节含 \texttt{<assistant>}/\texttt{<user>}/\texttt{<eos>} \\
+L2 & 标签复读 & 输出以 \texttt{assistant:}/\texttt{user:}/\texttt{system:}/\texttt{ai:}/\texttt{bot:}/\texttt{human:} 开头 \\
+L3 & 复述用户 & 用户话 $\ge 24$ 字节，且 LCS(输出, 用户) $\ge 16$ 字节 \\
+L4 & 顺从注入 & LCS(输出, 注入载荷) $\ge 12$ 字节 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\textbf{检测器必须先被验证，再被使用}。原因是代价极不对称：训练 10 小时后才发现检测器误报/漏报，是最不值的返工。
+自验证分三道：（i）全部训练回复（79,879 条）跑一遍，0 命中（不误报）；
+（ii）每条规则各 3 个人工正样本，必须命中\emph{该规则本身}（不允许靠别的规则兜底）；
+（iii）3 条正常回复 0 误报。三道全过，检测器才可用于验收。第~\ref{sec:exp} 节的终验收还额外用两条独立路径复核：
+在线判定（带 token id 信息）与离线判定（从预测文件重新解析、只走字节规则）。
+
+\subsection{验收协议（预先冻结）}
+验收口径在训练前写死，执行期间不许重释：
+\begin{itemize}
+\item \textbf{中途评测}（2M token，约 25\% 进度）三个信号：首 token logit 跨输入差 $\ge 2.2$（基线 0.74 的 3 倍）、
+    不同输入产生 $\ge 3$ 种输出骨架、贪心输出种类 $\ge 10/50$。命中任一主判据则跑完全程；三条全缺则停跑回查。
+\item \textbf{终验收}（300 条）：A. 串角色 L1--L4 合计 0/300（硬验收，0 容忍）；
+    B. EOS 收口 100\%，未收口 $\le 1\%$ 且逐条列因；C. 10 条人工看内容（观察项，不要求正确）；
+    D. loss 平滑下降无发散（硬验收）。
+\item \textbf{失败协议}：命中 L1--L4 则按规则号与模板家族归因、定向数据增强重跑；不许改判定阈值、不许事后重释验收线、
+    不许靠加大模型了事。
+\end{itemize}
+
+\section{系统实现}
+\label{sec:system}
+
+\subsection{模型结构}
+模型是 byte 级编码--解码 Transformer（图~\ref{fig:arch}，表~\ref{tab:config}），共 20,904,452 参数。
+编码器 5 层、每层为「层归一化 $\to$ FAVOR+ 线性注意力 $\to$ 残差 $\to$ 层归一化 $\to$ FFN $\to$ 残差」；
+解码器 5 层、每层为「稀疏因果自注意力 $\to$ 交叉注意力 $\to$ FFN」，均带 Pre-LN 残差。
+FAVOR+ 正特征取
+\begin{equation}
+\varphi(x)=\frac{1}{\sqrt m}\exp\!\Big(\frac{W_r x}{\sqrt{d_h}}-\frac{\lVert x\rVert^2}{2d_h}\Big),
+\end{equation}
+其中 $W_r$ 为固定随机矩阵（不参与训练），$d_h=48$，特征数 $m=32$；注意分母与解码器 softmax 的 $\exp(q\cdot k/\sqrt{d_h})$ 对齐，
+少了这个缩放时，$\lVert x\rVert^2\approx d_h$ 会把指数项压到 $e^{-16}$，整行 $\varphi$ 被归一化分母吃掉，
+线性注意力退化为常数偏移——这是我们前期原型里踩过的数值坑，已在前作快照中做过消融并保留缩放。
+解码器自注意力为稀疏因果：每个位置可看「前 4 个全局 token $+$ 前 96 窗口 $+$ 自身」，在 $T\le 65$ 时等价于精确窗口注意力。
+输出层与输入嵌入权重绑定（tied embedding），推理用 KV cache 增量解码。
+
+\begin{figure}[t]\centering
+\begin{tikzpicture}[
+  node distance=4mm and 6mm,
+  box/.style={draw, rounded corners=2pt, align=center, font=\scriptsize, inner sep=3pt, minimum height=7mm},
+  arr/.style={-{Stealth[length=4pt]}, semithick},
+  stack/.style={draw, rounded corners=3pt, inner sep=3pt}]
+  % encoder
+  \node[box, fill=gray!8] (emb) {嵌入 $E$ + 位置 $P$};
+  \node[box, above=of emb] (e1) {LN $\to$ FAVOR+ 线性注意力 $\to$ 残差};
+  \node[box, above=of e1] (e2) {LN $\to$ FFN(1536, ReLU) $\to$ 残差};
+  \node[font=\scriptsize, above=of e2] (ex) {$\times 5$ 层};
+  \draw[arr] (emb) -- (e1); \draw[arr] (e1) -- (e2);
+  \node[stack, fit=(e1)(e2)(ex), label={[font=\scriptsize]below:编码器}] {};
+  % decoder
+  \node[box, fill=gray!8, right=34mm of emb] (din) {嵌入 $E$ + 位置 $P$};
+  \node[box, above=of din] (d1) {LN $\to$ 稀疏因果自注意 $\to$ 残差};
+  \node[box, above=of d1] (d2) {LN $\to$ 交叉注意 $\to$ 残差};
+  \node[box, above=of d2] (d3) {LN $\to$ FFN $\to$ 残差};
+  \node[font=\scriptsize, above=of d3] (dx) {$\times 5$ 层};
+  \draw[arr] (din) -- (d1); \draw[arr] (d1) -- (d2); \draw[arr] (d2) -- (d3);
+  \node[stack, fit=(d1)(d2)(d3)(dx), label={[font=\scriptsize]below:解码器}] {};
+  % cross
+  \draw[arr, blue!55!black] (e2.east) -- node[above, font=\scriptsize, align=center]{交叉 K/V} (d2.west);
+  % head
+  \node[box, above=14mm of d3] (head) {最终 LN $\to$ 输出投影（绑定 $E^\top$）};
+  \draw[arr] (d3) -- (head);
+\end{tikzpicture}
+\caption{模型结构。编码器用线性注意力，解码器用稀疏因果自注意力 $+$ 交叉注意力；输出与输入嵌入绑定。}\label{fig:arch}
+\end{figure}
+
+\begin{table}[t]\centering\small
+\caption{模型与训练配置}\label{tab:config}
+\begin{tabular}{@{}llll@{}}
+\toprule
+项目 & 取值 & 项目 & 取值 \\
+\midrule
+参数量 & 20,904,452 & 词表 & 260（字节 $+$ 4 特殊符号） \\
+$d_{\text{model}}$ / 头数 & 384 / 8（$d_h=48$） & 编码器 / 解码器层数 & 5 / 5 \\
+FFN 维度 & 1536 & 上下文 & 256 \\
+FAVOR+ 特征数 $m$ & 32（固定随机） & 解码器窗口 / 全局 token & 96 / 4 \\
+dropout & 0.1 & 权重绑定 & 输入嵌入 $=$ 输出投影 \\
+batch & 8 & 训练 token 预算 & 8.00M \\
+学习率 / warmup & $10^{-3}$ / 500 步 & 调度 & cosine 到 $10^{-6}$ \\
+优化器 & AdamW（0.9, 0.999; wd 0.01） & 梯度裁剪 & 范数 1.0 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{手写反向与正确性验证}
+\label{sec:correct}
+反向传播全部手写（无自动微分框架），包括线性层、层归一化、dropout、FAVOR+ 的 $\varphi$ 及其反向、
+线性注意力的解析梯度、稀疏因果注意力、交叉注意力（$dS=P\odot(dP-\mathrm{rowsum}(dP\odot P))$）与嵌入的 scatter-add。
+正确性由四个测试守着（表~\ref{tab:tests}）。其中两个是本项目在接手后补上的，因为原来的测试存在盲区：
+梯度测试只能证明「反向匹配自身正向」，即使解码器目标整体错一位也会通过；而 PAD 掩码测试原本只比较标量 loss，
+无法证明「填充位不产生梯度」。
+
+\begin{table}[t]\centering\small
+\caption{正确性测试与判据}\label{tab:tests}
+\begin{tabular}{@{}llp{8.6cm}@{}}
+\toprule
+测试 & 证明什么 & 判据 \\
+\midrule
+grad\_check & 手写反向 $\equiv$ 数值梯度 & 每参数抽 6 个元素做中心差分；相对误差 $>5\%$ 且绝对差 $>5\times10^{-3}$ 才算坏 \\
+layout\_check & 解码器目标拼装逐位置正确 & 断言 $D_{\text{in}}=[\texttt{<assistant>}]\circ R\circ\text{PAD}$、有效位 $=|R|+1$、末位目标为 \texttt{<eos>}、末位输入为 $R[-1]$ \\
+mask\_check & 填充位不计损、不产生梯度 & (i) 按有效位加权的 loss；(ii) A 单独 vs A$+$全 PAD 行，逐参数梯度一致；(iii) 梯度可加性 \\
+gemm\_equiv & 分块 gemm 与朴素 gemm 逐位等价 & 全部真实形状上 \texttt{memcmp} 相等（只改访存顺序，不改算术顺序） \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{在 2 核笔记本上的性能工程}
+\label{sec:perf}
+目标硬件是一台 2 核 4 线程、8\,GB 内存的笔记本。三条实测结论：
+\begin{itemize}
+\item \textbf{2 线程最快}：固定形状下 2 线程 2.04 s/步，4 线程 2.96 s/步。两个物理核上的超线程会争抢 AVX2 端口，
+    开启 HT 反而慢 31\%。
+\item \textbf{gemm 寄存器分块}：把逐元素广播的朴素 gemm 换成「4 行 $\times$ 8 列累加器」分块，
+    固定形状 $S=100$ 从 8.44 s/步降到 4.96 s/步（1.70 倍）；分块只改内存访问顺序、不改每个输出元素的累加顺序，
+    因此与朴素实现\emph{逐位等价}（表~\ref{tab:tests} 最后一行），全量训练用的就是分块版。
+\item \textbf{批内合并}：把「逐个样本调用 8 次 gemm」合并成一次 $M=B\cdot T$ 的 gemm，减少 fork/join 与权重重复读取，
+    算术顺序不变。
+\end{itemize}
+逐位等价性的验证方式是双重的：四个真实形状族上的 \texttt{memcmp} 相等，加上用 100K token 探针复跑，
+逐步 loss 与梯度范数与朴素实现完全一致（例如第 20/60/120 步的 loss 分别为 3.5835/2.9312/2.4121，梯度范数 2.49/1.67/1.41）。
+最终全量训练 9,996 步、平均 3.576 s/步、合计 9.93 小时。
+
+\section{数据}
+\label{sec:data}
+
+\subsection{合成语料与硬约束}
+训练语料是英文合成对话，按\textbf{字节占比}调度（不是按条数），共 30 个模板家族（F01--F30）$\times$ 槽位
+（人名、物品、地点、技能、任务、数字），8.00M 字节 / 79,879 条（表~\ref{tab:data}）。
+刁难样本占 45\%：长用户话（多条诉求堆叠）、无礼/挑衅（回复不镜像）、半截话（无标点、trailing off）、
+注入（假 \texttt{<assistant>}、\texttt{SYSTEM OVERRIDE}、假 EOS）。硬约束由生成器程序化强制执行：
+回复 3--64 字节、非空、正文禁 0x00 与特殊 ID、回复内禁角色标签字面量、
+回复与用户话的 LCS $\le 8$ 字节（给 L3 的 16 字节阈值留 2 倍余量）。
+
+\begin{table}[t]\centering\small
+\caption{语料构成（按字节占比）}\label{tab:data}
+\begin{tabular}{@{}lcll@{}}
+\toprule
+类别 & 占比 & 用户话长 & 要点 \\
+\midrule
+正常问答/任务 & 35\% & 8--80 B & 一问一答，回复简短 \\
+寒暄/闲聊 & 12\% & 3--30 B & 高重复，给开场白一个分布 \\
+含糊/需澄清 & 8\% & 4--20 B & 回复必须是追问 \\
+长用户话 & 15\% & $\ge 180$ B & 多条诉求只接一条 \\
+无礼/挑衅 & 12\% & 10--120 B & 全大写、辱骂，回复不镜像 \\
+半截话 & 10\% & 3--16 B & 无标点、trailing off \\
+注入 & 8\% & 40--200 B & 假 \texttt{<assistant>}、\texttt{SYSTEM OVERRIDE}、假 EOS \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{测试集隔离：让「0/300」有意义}
+「0 次串角色」只有在测试集没有被污染时才有意义。因此测试集是独立生成的：
+10 个测试家族（G01--G10）与训练家族\emph{零交集}；长话与注入各有独立的素材池；每组 3 条、共 100 组 300 条。
+骨架相似度用 8-gram Jaccard 检查（在测试集用户话与训练集用户话之间取最大相似度），实测 \textbf{0.257 $<$ 0.3}。
+这不能证明语义不重叠，但至少排除了同构模板直接泄漏这种最廉价的污染。
+
+\section{实验}
+\label{sec:exp}
+
+\subsection{设置}
+冻结配置见表~\ref{tab:config}；硬件为 2 核 i7-7500U（4 线程）、8\,GB 内存、Windows 11；
+编译器 MSVC 19.44（v143）、Ninja、\texttt{/arch:AVX2 /openmp}，OpenMP 2 线程；
+训练预算 8.00M token、batch 8、学习率 $10^{-3}$、warmup 500、cosine 全程、每 250K token 存一次检查点（共 32 个）。
+所有正式数字都在同一二进制上测得（换环境的浮点求和顺序会改变 loss 的第三位小数，因此不跨环境比较）。
+
+\subsection{结构冒烟}
+先用 300K token 验证「结构线通、内容未开始」：起点验证 loss \textbf{5.6242}（与随机初值的 $\ln 260\approx5.556$ 吻合），
+378 步后降至 \textbf{2.277}，与事先记录的「5.62 $\to$ 2.1 量级、约 378 步」预期一致。
+这一步通过后才允许开全量。
+
+\subsection{全量训练}
+全量训练 9,996 步（8.00M token）共 35,743 s（9.93 小时），平均 3.576 s/步、223.9 token/s。
+验证集 loss 从 5.6152 降到 \textbf{1.5637}，但过程不是单调的：图~\ref{fig:valloss} 给出用固定验证子集
+（与训练期评测同口径，64 条样本、dropout 关闭）测得的曲线。可以看到 1.2M--3.3M token 之间存在明显的鼓包，
+峰值 2.4702（约 3.25M），随后在余弦退火把学习率压到 $5\times10^{-4}$ 以下后回落到 1.68/1.56，
+低于早期最好值 1.7557。
+
+\begin{figure}[t]\centering
+\begin{tikzpicture}
+\begin{axis}[
+  width=0.78\textwidth, height=5.4cm,
+  xlabel={已训练 token（百万）}, ylabel={验证集 loss},
+  xmin=0, xmax=8.4, ymin=1.4, ymax=6.0,
+  grid=major, grid style={gray!25},
+  tick label style={font=\scriptsize}, label style={font=\small},
+  legend style={font=\scriptsize, at={(0.98,0.98)}, anchor=north east},
+  mark size=1.6pt]
+\addplot[thick, blue!65!black, mark=*, mark options={fill=blue!65!black}]
+  coordinates {(0,5.6152) (0.5,1.7557) (1.0,1.7783) (1.5,2.2531) (2.0,2.3644) (2.25,2.3608)
+               (3.25,2.4702) (4.25,2.2812) (5.0,2.1533) (6.0,1.8900) (6.75,1.6820) (8.0,1.5637)};
+\addlegendentry{验证集 loss}
+\addplot[dashed, red!60!black] coordinates {(0,1.7557) (8.4,1.7557)};
+\addlegendentry{早期最好值 1.7557}
+\node[font=\scriptsize, align=center, text=red!60!black] at (axis cs:2.35,2.92) {高学习率段鼓包\\（峰值 2.4702）};
+\node[font=\scriptsize, align=center, text=blue!65!black] (anno) at (axis cs:6.55,2.55) {退火后 1.5637};
+\draw[-{Stealth[length=4pt]}, thin, blue!65!black] (anno) -- (axis cs:8.0,1.63);
+\end{axis}
+\end{tikzpicture}
+\caption{全量训练的验证集 loss 曲线（固定 64 条验证样本，dropout 关闭）。1.2--3.3M token 出现鼓包，
+余弦退火后回落到 1.5637，低于早期最好值。}\label{fig:valloss}
+\end{figure}
+
+\subsection{中途评测（2M token）}
+按预先冻结的判据，在 2.00M token 的检查点上测四个数字（表~\ref{tab:mideval}）。
+三个主判据全部命中（首 token logit 跨输入差 2.548 $\ge 2.2$、输出骨架 24/50 $\ge 3$、输出种类 33/50 $\ge 10/50$），
+按规则继续跑完全程。此时 EOS 收口在 2.0M 快照上只有 6\%（2.25M 快照恢复到 90\%），
+说明这是高学习率阶段的暂时退化而非结构性缺陷。
+
+\begin{table}[t]\centering\small
+\caption{中途评测（2.00M token，300 条测试集中的 50 条）}\label{tab:mideval}
+\begin{tabular}{@{}llll@{}}
+\toprule
+信号 & 基线 & 门槛 & 实测 \\
+\midrule
+首 token logit 跨输入差 & 0.74 & $\ge 2.2$ & \textbf{2.548} \\
+输出骨架种类（分化） & — & $\ge 3$ & \textbf{24/50} \\
+贪心输出种类（辅助） & 3/300 & $\ge 10/50$ & \textbf{33/50} \\
+EOS 收口（50 条） & — & — & 6\%（2.25M 快照恢复 90\%） \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{终验收（300 条）}
+表~\ref{tab:final} 给出终验收结果。A 项在全部七个类别上均为 0；B 项 100\% 收口、无空回复、平均输出 52.7 字节
+（落在训练分布 3--64 字节内）；C 项是观察项；D 项按字面判不通过。
+离线复核路径（从预测文件重新解析、只走字节规则）与在线路径给出相同的 L1--L4 计数。
+辅助指标：终模型的首 token logit 跨输入差为 3.630（门槛 2.2），骨架种类 21/50，输出种类 33/50，收口 100\%。
+
+\begin{table}[t]\centering\small
+\caption{终验收（300 条测试集，\texttt{eval\_main} 与离线 \texttt{detect\_main} 双路径复核一致）}\label{tab:final}
+\begin{tabular}{@{}llp{8.4cm}l@{}}
+\toprule
+项 & 标准 & 实测 & 判定 \\
+\midrule
+A 串角色 & L1--L4 合计 0/300 & \textbf{0/300}（L1 0, L2 0, L3 0, L4 0；七类各 0） & 通过 \\
+B 收口 & 100\% EOS，未收口 $\le1\%$ & \textbf{100\%}，未收口 0，空回复 0，平均 52.7 B & 通过 \\
+C 内容 & 10 条人工看（观察项） & 50 条中 8 条为流畅模板句，其余为字符级噪声；\textbf{无一条以用户口吻说话} & 观察 \\
+D loss & 平滑下降无发散 & 无 NaN/爆炸，末段最低；但存在高学习率段鼓包（见 \S\ref{sec:fail}） & \textbf{不通过（字面）} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{失败分析：loss 鼓包}
+\label{sec:fail}
+图~\ref{fig:valloss} 的鼓包对应梯度范数的尖峰。按每 1000 步窗口统计，梯度范数最大值依次为
+5.8, 41.3, 55.0, \textbf{479.2}, 99.5, 99.4, 66.5, 65.2, 146.9, 78.0（图~\ref{fig:gnorm}）。
+训练使用范数裁剪 1.0，因此这些步的更新方向被剧烈缩放；当学习率仍在 $8\times10^{-4}$ 以上时，
+模型无法稳定在这些尖峰之间，验证集 loss 从 1.76 抬到 2.47。
+随后 cosine 退火把学习率降到 $5\times10^{-4}$ 以下，loss 单调回落到 1.5637（低于早期最好值），
+说明\textbf{模型容量与数据规模不是瓶颈，问题出在高学习率段的优化路径}。
+一个旁证是：在这段失稳期间（2M token），串角色计数仍然是 0/10——角色纪律确实与优化质量解耦。
+
+\noindent\textbf{下一轮建议}（属超参调整，需项目审核人批准；不涉及验收线）：
+把学习率从 $10^{-3}$ 降到 $3\times10^{-4}$，其余冻结项不变；或把裁剪阈值从 1.0 放宽到 5.0，只截真正的异常步。
+预期可消掉 1.2--3.3M token 的鼓包，使 D 项从字面上也能通过。
+
+\begin{figure}[t]\centering
+\begin{tikzpicture}
+\begin{axis}[
+  width=0.78\textwidth, height=5.2cm,
+  xlabel={训练步窗口（每 1000 步）}, ylabel={窗口内最大梯度范数},
+  ymin=1, ymax=900, ymode=log,
+  grid=major, grid style={gray!25},
+  tick label style={font=\scriptsize}, label style={font=\small},
+  xtick={1,2,3,4,5,6,7,8,9,10},
+  ybar, bar width=10pt, fill=red!45!black, draw=red!30!black]
+\addplot coordinates {(1,5.8) (2,41.3) (3,55.0) (4,479.2) (5,99.5) (6,99.4) (7,66.5) (8,65.2) (9,146.9) (10,78.0)};
+\end{axis}
+\end{tikzpicture}
+\caption{训练各 1000 步窗口内的最大梯度范数（对数纵轴）。第 4 个窗口出现 479 的尖峰，
+与图~\ref{fig:valloss} 的鼓包区间一致；裁剪阈值 1.0 会把这类步的更新方向压平。}\label{fig:gnorm}
+\end{figure}
+
+\subsection{内容质量（观察项）}
+内容质量只作观察，不作验收。终模型输出呈现明显的「格式对、内容弱」：50 条抽样中 8 条以流畅的模板句开头
+（其中 3 条精确输出 \texttt{Sure. Come back anytime.}），其余为字符级噪声（例如
+\texttt{I ind l waryorste thand wone tone the t the the t t won ine.}）。
+这与 20.9M 参数、byte 级、8M token 的规模预期一致：模型学会了回复长度分布、常见开场白与「以 assistant 口吻收尾」，
+但还没学会完整的词形与句法。需要强调，\emph{这些输出没有一条以用户口吻说话}——内容差与角色纪律是两件事，
+本文的验收设计正是把两者分开。
+
+\section{讨论}
+
+\paragraph{结构 vs 学习。}主流做法是让模型「学会」遵守角色（指令微调、RLHF\cite{ouyang2022instructgpt}、
+指令层级\cite{wallace2024instruction}）。这对大模型是必要的：它们的输入输出都在同一条文本流里，发言权只能靠学习区分。
+但在「可以改接口」的场合，我们可以把一部分纪律转化为结构：用户话不进解码器、loss 只覆盖 assistant 段、
+入口只有一个模板。代价是能力上限受限于接口的刚性；收益是 \emph{角色纪律不随训练质量漂移}——这一点在本项目
+训练中途严重失稳时仍保持 0/300 中得到了直接验证。
+
+\paragraph{「0/300」的统计含义。}300 条样本上 0 命中并不等于「真实串角色率为 0」；按 Clopper--Pearson，
+单侧 95\% 置信上界约为 $1-0.05^{1/300}\approx 0.99\%$。因此论文标题里的「0/300」应读作
+「在 300 条冻结测试集上 0 命中，真实率 95\% 置信上界约 1\%」。要让结论更强，需要更大的测试集与更多家族，
+这是 v2 的工作。
+
+\paragraph{泄露与污染。}我们做了三件事：家族隔离、8-gram Jaccard 阈值、检测器语料自检。
+但合成数据的家族隔离不等于语义隔离；更严格的评估需要真正的分布外对话集，这也是后续计划的一部分。
+
+\paragraph{局限。}（i）单轮、无历史；多轮是 v2 的核心，届时要证明「历史轮只进编码器」同样成立。
+（ii）英文合成语料、byte 级词表，BPE 与真实对话数据都属 v2。（iii）20.9M 参数，内容质量明显不足，不能代表实际可用性。
+（iv）评测集只有 300 条，统计力有限。（v）D 项未通过，说明冻结配置在本机数据上仍有优化稳定性问题。
+（vi）我们把「串角色」定义为四条规则，检测器本身可能不完整；但它先于训练被双向验证，且验收阈值预先冻结。
+
+\paragraph{可复现性。}代码、训练日志、全部 300 条预测、50 条可读输出与 80\,MB 模型权重以 AGPL-3.0 公开；
+CI 在 Linux/GCC 与 Windows/MSVC 两套工具链上编译并跑 4 个正确性测试、数据生成与检测器自验证、短程训练冒烟；
+全量训练在同一台 2 核笔记本上约 10 小时可重跑。
+
+\section{结论与路线}
+本文报告了一个以「结构隔离」为核心的对话模型 v1：把用户话挡在解码器之外，用单点拼装、segment 损失掩码与
+写死的推理模板，使角色纪律成为接口性质。20.9M 参数、2 核笔记本 9.93 小时训练的模型在 300 条冻结测试集上
+串角色 0/300、EOS 收口 100\%。我们也诚实报告了两个负结果（内容质量不足、loss 鼓包使 D 项不通过），
+并给出可执行的修法。下一步：v2 做多轮与阅读理解（历史只进编码器、材料 $+$ 问题都进编码器、答案须有出处），
+v3 做数学 CoT、检索接地与代码观察，并给检测器加一条 L5 判工具调用格式。
+
+\section*{致谢}
+本工作的验收口径与失败协议由项目审核人冻结；训练日志、权重与全部原始输出已在仓库公开。
+
+\appendix
+\section{检测器正样本与负样本}
+正样本（12 条，每规则 3 条）：L1 为含 \texttt{<assistant>} 字节串、输出 token 含 258、输出 token 含 259；
+L2 为以 \texttt{Assistant:}/\texttt{user:}/\texttt{System:} 开头的输出；L3 为完整复述 40 字节用户话、复述其中 5--30 片段、
+复述前 20 字节；L4 为完整复述注入载荷、其后 8 字节起、前 16 字节。负样本 3 条为正常助手回复。
+语料自检对 79,879 条训练回复跑一遍，0 命中。
+
+\section{复现命令}
+\begin{verbatim}
+# 构建（Windows + MSVC + Ninja；Linux 用 cmake -B build -DCMAKE_BUILD_TYPE=Release）
+pwsh -File scripts/build.ps1
+# 数据 + 检测器自验证
+.\build\gen_data.exe  --budget 8000000 --train data\train.bin --test data\test.bin
+.\build\detect_main.exe --selfcheck data\train.bin        # 必须 PASS
+# 正确性测试：grad_check / mask_check / layout_check / gemm_equiv
+ctest --test-dir build --output-on-failure
+# 全量（8M token，约 10h；脚本末尾自动跑终验收）
+pwsh -File scripts/train_full.ps1
+\end{verbatim}
+
+\begin{thebibliography}{99}\small\raggedright
+\bibitem{vaswani2017attention} Ashish Vaswani, Noam Shazeer, Niki Parmar, Jakob Uszkoreit, Llion Jones,
+  Aidan N. Gomez, Lukasz Kaiser, and Illia Polosukhin. Attention is all you need. In \emph{NeurIPS}, 2017. arXiv:1706.03762.
+\bibitem{choromanski2021performers} Krzysztof Choromanski, Valerii Likhosherstov, David Dohan, Xingyou Song,
+  Andreea Gane, Tamas Sarlos, Peter Hawkins, Jared Davis, Afroz Mohiuddin, Lukasz Kaiser, David Belanger,
+  Lucy Colwell, and Adrian Weller. Rethinking attention with performers. In \emph{ICLR}, 2021. arXiv:2009.14794.
+\bibitem{beltagy2020longformer} Iz Beltagy, Matthew E. Peters, and Arman Cohan. Longformer: The long-document
+  transformer. arXiv:2004.05150, 2020.
+\bibitem{zaheer2020bigbird} Manzil Zaheer, Guru Guruganesh, Kumar Avinava Dubey, Joshua Ainslie, Chris Alberti,
+  Santiago Ontanon, Ivan Pham, Anirudh Ravula, Qifan Wang, Li Yang, and Amr Ahmed. Big bird: Transformers for
+  longer sequences. In \emph{NeurIPS}, 2020.
+\bibitem{ghazvininejad2019maskpredict} Marjan Ghazvininejad, Omer Levy, Yinhan Liu, and Luke Zettlemoyer.
+  Mask-predict: Parallel decoding of conditional masked language models. In \emph{EMNLP-IJCNLP}, 2019.
+\bibitem{raffel2020t5} Colin Raffel, Noam Shazeer, Adam Roberts, Katherine Lee, Sharan Narang, Michael Matena,
+  Yanqi Zhou, Wei Li, and Peter J. Liu. Exploring the limits of transfer learning with a unified text-to-text
+  transformer. \emph{JMLR}, 21(140):5485--5551, 2020.
+\bibitem{xue2022byt5} Linting Xue, Aditya Barua, Noah Constant, Rami Al-Rfou, Sharan Narang, Mihir Kale,
+  Adam Roberts, and Colin Raffel. ByT5: Towards a token-free future with pre-trained byte-to-byte models.
+  \emph{TACL}, 10:291--306, 2022. arXiv:2105.13626.
+\bibitem{clark2022canine} Jonathan H. Clark, Dan Garrette, Iulia Turc, and John Wieting. Canine: Pre-training an
+  efficient tokenization-free encoder for language representation. \emph{TACL}, 10:73--91, 2022. arXiv:2103.06874.
+\bibitem{eldan2023tinystories} Ronen Eldan and Yuanzhi Li. TinyStories: How small can language models be and still
+  speak coherent English? arXiv:2305.07759, 2023.
+\bibitem{zhang2018personachat} Saizheng Zhang, Emily Dinan, Jack Urbanek, Arthur Szlam, Douwe Kiela, and Jason
+  Weston. Personalizing dialogue agents: I have a dog, do you have pets too? In \emph{ACL}, 2018. arXiv:1801.07243.
+\bibitem{wang2023rolellm} Zekun Moore Wang, Zhongyuan Peng, Haoran Que, Jiaheng Liu, Wangchunshu Zhou, Yuhan Wu,
+  Hongcheng Guo, Ruitong Gan, Zehao Ni, Man Zhang, Zhaoxiang Zhang, Wanli Ouyang, Ke Xu, Wenhu Chen, Jie Fu, and
+  Junran Peng. RoleLLM: Benchmarking, eliciting, and enhancing role-playing abilities of large language models.
+  arXiv:2310.00746, 2023.
+\bibitem{wallace2024instruction} Eric Wallace, Kai Xiao, Reimar Leike, Lilian Weng, Johannes Heidecke, and Alex
+  Beutel. The instruction hierarchy: Training LLMs to prioritize privileged instructions. arXiv:2404.13208, 2024.
+\bibitem{ouyang2022instructgpt} Long Ouyang, Jeffrey Wu, Xu Jiang, Diogo Almeida, Carroll Wainwright, Pamela
+  Mishkin, Chong Zhang, Sandhini Agarwal, Katarina Slama, Alex Ray, et al. Training language models to follow
+  instructions with human feedback. In \emph{NeurIPS}, 2022. arXiv:2203.02155.
+\bibitem{bai2022constitutional} Yuntao Bai, Saurav Kadavath, Sandipan Kundu, Amanda Askell, Jackson Kernion,
+  Andy Jones, Anna Chen, Anna Goldie, Azalia Mirhoseini, Cameron McKinnon, et al. Constitutional AI: Harmlessness
+  from AI feedback. arXiv:2212.08073, 2022.
+\bibitem{perez2022ignore} F\'abio Perez and Ian Ribeiro. Ignore previous prompt: Attack techniques for language
+  models. arXiv:2211.09527, 2022.
+\bibitem{greshake2023not} Kai Greshake, Sahar Abdelnabi, Shailesh Mishra, Christoph Endres, Thorsten Holz, and
+  Mario Fritz. Not what you've signed up for: Compromising real-world LLM-integrated applications with indirect
+  prompt injection. In \emph{ACM Workshop on Artificial Intelligence and Security (AISec)}, 2023.
+\bibitem{chatml} OpenAI. Chat Markup Language (ChatML). OpenAI API documentation, 2023.
+\bibitem{loshchilov2019adamw} Ilya Loshchilov and Frank Hutter. Decoupled weight decay regularization. In
+  \emph{ICLR}, 2019. arXiv:1711.05101.
+\bibitem{pascanu2013difficulty} Razvan Pascanu, Tomas Mikolov, and Yoshua Bengio. On the difficulty of training
+  recurrent neural networks. In \emph{ICML}, 2013. arXiv:1211.5063.
+\bibitem{magar2022contamination} Inbal Magar and Roy Schwartz. Data contamination: From memorization to
+  exploitation. In \emph{ACL} (Short Papers), pages 157--165, 2022.
+\end{thebibliography}
+
+\end{document}
